@@ -95,6 +95,9 @@ fi
 
 # Login + interactive zsh so the server, and every session it spawns, get DD's normal PATH
 # (rbenv shims, nvm node, ~/bin) - the same environment as a session started by hand.
+# with-online-files lets those sessions open files Google Drive keeps online only.
+LAUNCH="$HOME/code/dvddgn/workspace-app/ai-builder/bin/with-online-files"
+[ -x "$LAUNCH" ] || LAUNCH=""
 tmux new-session -d -s "$SESSION" -c "$DIR" \
-  "unset CLAUDE_CODE_OAUTH_TOKEN; exec zsh -ilc 'cd \"$DIR\" && exec claude rc --name \"$NAME\" --spawn $SPAWN $CHROME_FLAG'"
+  "unset CLAUDE_CODE_OAUTH_TOKEN; exec zsh -ilc 'cd \"$DIR\" && exec $LAUNCH claude rc --name \"$NAME\" --spawn $SPAWN $CHROME_FLAG'"
 echo "$(stamp) started $SESSION in $DIR (name=$NAME spawn=$SPAWN $CHROME_FLAG)"

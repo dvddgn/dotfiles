@@ -124,11 +124,16 @@ fi
 # `cursor-agent`, `Grok` runs `grok`. Canonical reference is the `ai-builder` skill,
 # "The four lanes". Each alias is the permissive form, for asking an agent for help
 # without approval prompts.
-alias cc="claude --dangerously-skip-permissions"
-alias ccc="claude --dangerously-skip-permissions --continue"
-alias cx="codex --dangerously-bypass-approvals-and-sandbox"
-alias cu="cursor-agent --force"                     # Cursor ("Run Everything")
-alias gk="grok --permission-mode bypassPermissions" # Grok Build
+# Under tmux, macOS will not open files that Google Drive keeps online only (error 11).
+# This launcher turns that on for the agent, then becomes it.
+_agent="$HOME/code/dvddgn/workspace-app/ai-builder/bin/with-online-files"
+[ -x "$_agent" ] && _agent="$_agent " || _agent=""
+alias cc="${_agent}claude --dangerously-skip-permissions"
+alias ccc="${_agent}claude --dangerously-skip-permissions --continue"
+alias cx="${_agent}codex --dangerously-bypass-approvals-and-sandbox"
+alias cu="${_agent}cursor-agent --force"                     # Cursor ("Run Everything")
+alias gk="${_agent}grok --permission-mode bypassPermissions" # Grok Build
+unset _agent
 
 # Start tmux sessions + open VS Code (per repo)
 # up m1                → start m1 session + open VS Code

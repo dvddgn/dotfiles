@@ -1,0 +1,79 @@
+#!/bin/bash
+# fix-screen-sharing - put back this Mac's Tailscale route if macOS has dropped it.
+#
+#   fix-screen-sharing      run on the Mac you cannot reach, usually over SSH
+#
+# Why this exists: when macOS restarts its network service it can drop the route
+# for Tailscale addresses (100.64.0.0/10). The open-source tailscaled remembers
+# that it added the route and never checks again, so it stays missing
+# (tailscale/tailscale issues 21216 and 21898). Screen Sharing then fails while
+# Tailscale SSH and `tailscale ping` still work.
+#
+# It adds that one route, only when it is missing, and changes nothing else.
+# sudo asks for the Mac password each time (-k), and nothing is left running.
+#
+# Exit codes: 0 route in place (already, or put back) · 1 could not put it back ·
+# 2 not safe to change anything, so nothing was changed.
+
+set -uo pipefail
+
+NET="100.64.0.0/10"
+
+# Interfaces holding an address in 100.64.0.0 - 100.127.255.255, as "name address".
+shared_range_interfaces() {
+  ifconfig | awk '
+    /^[a-z]/ { name = $1; sub(/:$/, "", name) }
+    $1 == "inet" { split($2, o, "."); if (o[1] == 100 && o[2] >= 64 && o[2] <= 127) print name, $2 }'
+}
+
+# The interface the whole-range route points at; empty when the route is missing.
+route_interface() {
+  netstat -rn -f inet | awk '$1 == "100.64/10" || $1 == "100.64.0.0/10" { print $4; exit }'
+}
+
+default_interface() {
+  netstat -rn -f inet | awk '$1 == "default" { print $4; exit }'
+}
+
+mention_vpn() {
+  local via
+  via="$(default_interface)"
+  case "$via" in
+    utun*|ppp*|ipsec*)
+      echo "A VPN such as NordVPN looks to be on. It can block Screen Sharing by itself, and this command does not fix that." ;;
+  esac
+}
+
+stop() { echo "$1 Nothing was changed."; exit 2; }
+
+tailscale_cli="$(command -v tailscale || true)"
+[ -n "$tailscale_cli" ] || tailscale_cli=/opt/homebrew/bin/tailscale
+address="$("$tailscale_cli" ip -4 2>/dev/null | head -1)"
+[ -n "$address" ] || stop "Tailscale is not answering, so there is no route to repair."
+
+found="$(shared_range_interfaces)"
+interface="$(echo "$found" | awk -v a="$address" '$2 == a { print $1; exit }')"
+[ -n "$interface" ] || stop "Tailscale is off, so there is no route to repair."
+
+other="$(echo "$found" | awk -v i="$interface" '$1 != i { print $1; exit }')"
+[ -z "$other" ] || stop "Another network ($other) also uses 100.x addresses, so adding the route could break it."
+
+current="$(route_interface)"
+if [ "$current" = "$interface" ]; then
+  echo "The Tailscale route is already in place on $interface. Nothing was changed."
+  mention_vpn
+  exit 0
+fi
+[ -z "$current" ] || stop "The route for 100.x addresses points at $current, not Tailscale ($interface)."
+
+echo "The Tailscale route is missing. Putting it back needs this Mac's password."
+sudo -k /sbin/route -n add -net "$NET" -interface "$interface" >/dev/null
+
+if [ "$(route_interface)" = "$interface" ]; then
+  echo "Fixed: the Tailscale route is back on $interface. Try Screen Sharing again."
+  echo "To undo: sudo route -n delete -net $NET -interface $interface"
+  mention_vpn
+  exit 0
+fi
+echo "Not fixed: the route is still missing."
+exit 1

@@ -28,6 +28,7 @@ interchangeable:
 | `mdopen` | `~/bin` | Renders a markdown file to HTML and opens it in the browser; routes anything that is not `.md` to `codeopen` |
 | `codeopen` | `~/bin` | Renders a source file syntax-highlighted with line numbers and opens it in the browser |
 | `diffopen` | `~/bin` | Renders a `git diff` (or two plain files) side by side and opens it in the browser |
+| `fix-screen-sharing` | `~/bin` | Puts back this Mac's Tailscale route when macOS has dropped it, which is one cause of Screen Sharing failing over Tailscale. Asks for the Mac password only when there is something to repair |
 
 The matching aliases live in `zshrc`.
 
